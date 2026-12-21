@@ -341,6 +341,34 @@
         `;
       }
 
+      const dictionarySources = Array.isArray(data.dictionarySources)
+        ? data.dictionarySources.filter(source =>
+          typeof source?.title === 'string' &&
+          typeof source?.url === 'string' &&
+          /^https?:\/\//i.test(source.url))
+        : [];
+      let dictionaryHtml = '';
+      if (data.dictionarySearchStatus) {
+        const statusText = data.dictionarySearchStatus === 'unavailable'
+          ? 'Online dictionary lookup was unavailable.'
+          : dictionarySources.length
+            ? 'References for Garo words; these do not verify a full sentence.'
+            : 'No matching online dictionary entries were found.';
+        dictionaryHtml = `
+          <div class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            <span class="font-semibold uppercase tracking-wider">Dictionary references</span>
+            <p class="mt-1">${escapeHtml(statusText)}</p>
+            ${dictionarySources.length ? `
+              <ul class="mt-1 list-disc pl-4 space-y-0.5">
+                ${dictionarySources.map(source => `
+                  <li><a href="${escapeAttr(source.url)}" target="_blank" rel="noopener noreferrer" class="underline hover:text-emerald-700 dark:hover:text-emerald-300">${escapeHtml(source.title)}</a></li>
+                `).join('')}
+              </ul>
+            ` : ''}
+          </div>
+        `;
+      }
+
       el.innerHTML = `
         <img src="/logo.png" alt="A·chik Bot" class="w-8 h-8 rounded-lg object-contain bg-white flex-shrink-0 shadow">
         <div class="space-y-2 flex-1">
@@ -370,6 +398,7 @@
             </div>
 
             ${vocabHtml}
+            ${dictionaryHtml}
             ${culturalHtml}
           </div>
         </div>
