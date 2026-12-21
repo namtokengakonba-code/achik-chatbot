@@ -222,27 +222,29 @@
       overflow-y: auto !important;
     }
 
-    /* Slim 32px horizontal bottom banner directly above taskbar */
-    .bottom-ad-strip, #bottomAdStrip {
-      height: 32px !important;
-      max-height: 32px !important;
-      min-height: 32px !important;
+    .banner-ad-strip {
+      box-sizing: border-box;
+      height: 112px;
+      max-height: 112px;
+      min-height: 112px;
       width: 100% !important;
       overflow: hidden !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0 !important;
       position: relative !important;
       z-index: 30 !important;
     }
 
-    .bottom-ad-scaler {
+    .banner-ad-scaler {
+      position: absolute;
+      top: 22px;
+      left: 50%;
       width: 728px !important;
       height: 90px !important;
-      transform: scale(0.34) !important;
-      transform-origin: center center !important;
-      margin: -29px auto !important;
+      transform: translateX(-50%) scale(var(--ad-scale, 1));
+      transform-origin: top center;
       display: flex !important;
       align-items: center !important;
       justify-content: center !important;
@@ -250,11 +252,10 @@
     }
 
     @media (max-width: 640px) {
-      .bottom-ad-scaler {
-        width: 320px !important;
-        height: 50px !important;
-        transform: scale(0.60) !important;
-        margin: -10px auto !important;
+      .banner-ad-strip {
+        height: 62px;
+        max-height: 62px;
+        min-height: 62px;
       }
     }
 
@@ -545,12 +546,13 @@
     <!-- CHAT CONTAINER: MAXIMUM HEIGHT FOR CHAT MESSAGES, PROMPT BOX SITUATED NEAR BOTTOM -->
     <main class="flex-1 min-w-0 flex flex-col h-full min-h-0 overflow-hidden bg-slate-50/50 dark:bg-slate-950">
       
-      <!-- TOP BANNER MATCHING THE BOTTOM BANNER -->
-      <div id="topAdStrip" class="bottom-ad-strip w-full bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800/80 relative">
-        <button type="button" onclick="closeAdBanner('topAdStrip')" class="absolute right-2 top-0.5 p-1 text-slate-400 hover:text-red-500 rounded z-30 transition" title="Close Ad">
+      <!-- TOP BANNER AD -->
+      <div id="topAdStrip" class="banner-ad-strip w-full bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800/80 relative" aria-label="Advertisement">
+        <span class="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Advertisement</span>
+        <button type="button" onclick="closeAdBanner('topAdStrip')" class="absolute right-2 top-0.5 h-4 w-4 p-0 text-slate-400 hover:text-red-500 rounded z-30 transition" aria-label="Close advertisement" title="Close advertisement">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
-        <div class="bottom-ad-scaler" id="topAdScaler">
+        <div class="banner-ad-scaler" id="topAdScaler">
           <div id="container-fe816a205ab9b5631883cc848108ce59"></div>
           <script async="async" data-cfasync="false" src="https://bauval.org/21/fe816a205ab9b5631883cc848108ce59"></script>
         </div>
@@ -630,12 +632,13 @@
     </main>
   </div>
 
-  <!-- SLIM 32px HORIZONTAL BOTTOM BANNER (SCALED DOWN) -->
-  <div id="bottomAdStrip" class="bottom-ad-strip w-full bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800/80 relative">
-    <button type="button" onclick="closeAdBanner('bottomAdStrip')" class="absolute right-2 top-0.5 p-1 text-slate-400 hover:text-red-500 rounded z-30 transition" title="Close Ad">
+  <!-- BOTTOM BANNER AD -->
+  <div id="bottomAdStrip" class="banner-ad-strip w-full bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800/80 relative" aria-label="Advertisement">
+    <span class="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Advertisement</span>
+    <button type="button" onclick="closeAdBanner('bottomAdStrip')" class="absolute right-2 top-0.5 h-4 w-4 p-0 text-slate-400 hover:text-red-500 rounded z-30 transition" aria-label="Close advertisement" title="Close advertisement">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
     </button>
-    <div class="bottom-ad-scaler" id="bottomAdScaler">
+    <div class="banner-ad-scaler" id="bottomAdScaler">
       <script>
         atOptions = {
           'key' : '39ffdf0ae262c17b4545a4934d3ad7ee',
@@ -796,91 +799,27 @@
     const signedInUser = document.getElementById('signedInUser');
     const logoutBtn = document.getElementById('logoutBtn');
 
-    // 15-SECOND AD REFRESH & AUTO-REOPEN SYSTEM
-    const AD_RELOAD_INTERVAL = 15000;
-    const adReopenTimers = {};
-
-    function refreshAdContainer(containerId) {
-      const container = document.getElementById(containerId);
-      if (!container) return;
-      const iframes = container.querySelectorAll('iframe');
-      iframes.forEach(iframe => {
-        try {
-          if (iframe.src) {
-            const url = new URL(iframe.src);
-            url.searchParams.set('_r', Date.now());
-            iframe.src = url.toString();
-          }
-        } catch (e) {
-          iframe.src = iframe.src;
-        }
+    function resizeBannerAds() {
+      const scale = Math.min(1, Math.max(0, (window.innerWidth - 48) / 728));
+      const height = 22 + 90 * scale;
+      ['topAdStrip', 'bottomAdStrip'].forEach((id) => {
+        const banner = document.getElementById(id);
+        if (!banner) return;
+        banner.style.setProperty('--ad-scale', String(scale));
+        banner.style.height = `${height}px`;
+        banner.style.minHeight = `${height}px`;
+        banner.style.maxHeight = `${height}px`;
       });
     }
+
+    resizeBannerAds();
+    window.addEventListener('resize', resizeBannerAds);
 
     function closeAdBanner(elementId) {
       const el = document.getElementById(elementId);
       if (!el) return;
-
-      if (adReopenTimers[elementId]) {
-        clearTimeout(adReopenTimers[elementId]);
-      }
-
-      el.style.transition = 'all 0.25s ease-out';
-      el.style.opacity = '0';
-      el.style.maxHeight = '0px';
-      el.style.height = '0px';
-      el.style.padding = '0px';
-      el.style.margin = '0px';
-      el.style.border = 'none';
-      el.style.overflow = 'hidden';
-
-      setTimeout(() => {
-        el.style.display = 'none';
-      }, 250);
-
-      adReopenTimers[elementId] = setTimeout(() => {
-        reopenAdBanner(elementId);
-      }, AD_RELOAD_INTERVAL);
+      el.style.display = 'none';
     }
-
-    function reopenAdBanner(elementId) {
-      const el = document.getElementById(elementId);
-      if (!el) return;
-
-      el.style.display = 'flex';
-      el.style.removeProperty('border');
-      el.style.removeProperty('margin');
-      el.style.removeProperty('padding');
-
-      void el.offsetWidth;
-
-      el.style.transition = 'all 0.25s ease-in';
-      el.style.opacity = '1';
-
-      if (elementId === 'bottomAdStrip' || elementId === 'topAdStrip') {
-        el.style.height = '32px';
-        el.style.maxHeight = '32px';
-        el.style.minHeight = '32px';
-      } else if (elementId === 'sidebarSquareAd') {
-        el.style.height = 'auto';
-        el.style.maxHeight = '';
-      }
-
-      refreshAdContainer(elementId);
-    }
-
-    setInterval(() => {
-      ['bottomAdStrip', 'topAdStrip', 'sidebarSquareAd'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-          if (el.style.display === 'none' || el.style.opacity === '0') {
-            reopenAdBanner(id);
-          } else if (el.offsetParent !== null) {
-            refreshAdContainer(id);
-          }
-        }
-      });
-    }, AD_RELOAD_INTERVAL);
 
     // Feedback & Rating elements
     const openFeedbackBtn = document.getElementById('openFeedbackBtn');
