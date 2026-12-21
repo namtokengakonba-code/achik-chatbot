@@ -1841,14 +1841,14 @@
           if (!data || typeof data.garo !== 'string' || typeof data.english !== 'string') {
             throw new Error('The AI service returned an invalid response. Please try again.');
           }
+          if (!data.garo.trim()) {
+            throw new Error('The AI could not produce a reliable A·we response. No invented wording was shown.');
+          }
         } else if (response) {
           const err = await response.json().catch(() => ({ error: 'Request rejected' }));
           throw new Error(err.error || `HTTP ${response.status}`);
         } else {
-          if (activeMode === 'translate') {
-            throw new Error('The AI service is unavailable. Check your connection and try again.');
-          }
-          data = generateConversantResponse(message);
+          throw new Error('The AI service is unavailable. Check your connection and Worker AI provider configuration, then try again.');
         }
 
         appendAiMessage(data, message);
