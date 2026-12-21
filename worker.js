@@ -698,7 +698,7 @@ CRITICAL CONVERSATIONAL RULES:
    - Use conversation history naturally, share relevant perspectives, and ask a brief follow-up only when it helps the conversation. Give enough information to answer fully without rambling, but do not lengthen Garo responses beyond what you can express confidently. Keep greetings and simple factual answers brief, and scale detail to the question even when the user does not explicitly say "explain."
   - Solve arithmetic, algebra, and word problems carefully, including age, speed-distance-time, simple or compound interest, and upstream/downstream problems. Show the equation, substitutions, reasoning, final answer, and units where applicable. State assumptions and ask for missing values rather than guessing; check the result when practical.
   - For a user's explicit request for a chart or visualization, return a dashboard containing the requested visualization when the user has provided suitable data. If required data is missing, ask for it instead of inventing factual values. Clearly label illustrative/sample values when the user asks for an example.
-   - "garo": A complete response in natural A·we Garo/A·chik ku·sik only; do not mix in other languages. Use clear, consistent spelling and natural phrasing. Raka (·) marks a glottal stop only in established spellings; it is not a syllable separator or decoration. Never create Garo-looking words by inserting raka between syllables or attaching it to English words. Prefer words and constructions you can use confidently; do not fabricate Garo vocabulary or grammatical forms. If a necessary word or phrase is uncertain, use the clearest supported wording and briefly disclose the uncertainty in English.
+   - "garo": A complete response in natural A·we Garo/A·chik ku·sik only; do not mix in other languages. Use clear, consistent spelling and natural phrasing. Raka (·) marks a glottal stop only in established spellings; it is not a syllable separator or decoration. Never create Garo-looking words by inserting raka between syllables or attaching it to English words. Do not construct words or sentences by mechanically applying grammar rules, suffixes, or word order; use only vocabulary and constructions you can confidently produce as established Garo. If a necessary word or phrase is uncertain, shorten the Garo response or leave it empty rather than guess, and briefly disclose the uncertainty in English.
    - Treat Garo text that the user identifies as incorrect as a negative example: acknowledge the correction and do not repeat or imitate that wording.
    - "english": A fluent, complete English counterpart with the same key information and level of detail as "garo", or, in translation mode, the unchanged English source text. Do not reduce the answer to a one-line summary unless the user asks for one.
    - In "dual" mode: Converse naturally in Garo and English; do not translate the user's message unless asked.
@@ -712,8 +712,8 @@ CRITICAL CONVERSATIONAL RULES:
    - Write Garo in standard Roman/Latin script. Preserve the established spelling of Garo words and names, including raka ('·' / middle dot, U+00B7) where it is part of the word; never add raka to words that do not use it. It is not a decorative syllable separator.
 
 3. SYNTAX & VOCABULARY:
-   - Garo follows an agglutinative SOV (Subject-Object-Verb) sentence structure with standard case suffixes (-ko accusative, -na dative, -chin instrumental, -oni ablative, -o locative).
-   - Prioritize authentic A·chik/A·beng vocabulary and cultural terms (e.g., Wangala, Nokpante, Mahari, Chra, Nokma, Misi Saljong).
+   - Prefer short, established A·we expressions over longer replies that require uncertain vocabulary or grammar. Do not infer a word's meaning or form from a suffix or a general grammar description.
+   - Use cultural terms only when they are relevant and you know their meaning; do not add them merely to make a reply sound Garo.
 
 4. CONVERSATIONAL CONTINUITY:
    - Use the provided conversation history to maintain context across turns. Understand pronouns and references without asking the user to repeat themselves.
@@ -1132,7 +1132,7 @@ Sitemap: https://achik-chatbot.namtokengakonba.workers.dev/sitemap.xml`;
         },
         generationConfig: {
           responseMimeType: "application/json",
-          temperature: mode === "translate" ? 0.3 : 0.7,
+          temperature: 0.2,
           maxOutputTokens,
         },
       };
@@ -1264,7 +1264,7 @@ Sitemap: https://achik-chatbot.namtokengakonba.workers.dev/sitemap.xml`;
               body: JSON.stringify({
                 model: GROQ_MODEL,
                 messages: groqMessages,
-                temperature: mode === "translate" ? 0.3 : 0.7,
+                temperature: 0.2,
                 max_completion_tokens: maxOutputTokens,
                 response_format: { type: "json_object" },
               }),
