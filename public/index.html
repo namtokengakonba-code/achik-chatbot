@@ -224,9 +224,9 @@
 
     .banner-ad-strip {
       box-sizing: border-box;
-      height: 112px;
-      max-height: 112px;
-      min-height: 112px;
+      height: 32px !important;
+      max-height: 32px !important;
+      min-height: 32px !important;
       width: 100% !important;
       overflow: hidden !important;
       display: flex;
@@ -239,12 +239,12 @@
 
     .banner-ad-scaler {
       position: absolute;
-      top: 22px;
+      top: 50%;
       left: 50%;
       width: 728px !important;
       height: 90px !important;
-      transform: translateX(-50%) scale(var(--ad-scale, 1));
-      transform-origin: top center;
+      transform: translate(-50%, -50%) scale(0.34);
+      transform-origin: center center;
       display: flex !important;
       align-items: center !important;
       justify-content: center !important;
@@ -252,10 +252,10 @@
     }
 
     @media (max-width: 640px) {
-      .banner-ad-strip {
-        height: 62px;
-        max-height: 62px;
-        min-height: 62px;
+      .banner-ad-scaler {
+        width: 320px !important;
+        height: 50px !important;
+        transform: translate(-50%, -50%) scale(0.60);
       }
     }
 
@@ -548,7 +548,6 @@
       
       <!-- TOP BANNER AD -->
       <div id="topAdStrip" class="banner-ad-strip w-full bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800/80 relative" aria-label="Advertisement">
-        <span class="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Advertisement</span>
         <button type="button" onclick="closeAdBanner('topAdStrip')" class="absolute right-2 top-0.5 h-4 w-4 p-0 text-slate-400 hover:text-red-500 rounded z-30 transition" aria-label="Close advertisement" title="Close advertisement">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
@@ -634,7 +633,6 @@
 
   <!-- BOTTOM BANNER AD -->
   <div id="bottomAdStrip" class="banner-ad-strip w-full bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800/80 relative" aria-label="Advertisement">
-    <span class="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Advertisement</span>
     <button type="button" onclick="closeAdBanner('bottomAdStrip')" class="absolute right-2 top-0.5 h-4 w-4 p-0 text-slate-400 hover:text-red-500 rounded z-30 transition" aria-label="Close advertisement" title="Close advertisement">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
     </button>
@@ -799,26 +797,15 @@
     const signedInUser = document.getElementById('signedInUser');
     const logoutBtn = document.getElementById('logoutBtn');
 
-    function resizeBannerAds() {
-      const scale = Math.min(1, Math.max(0, (window.innerWidth - 48) / 728));
-      const height = 22 + 90 * scale;
-      ['topAdStrip', 'bottomAdStrip'].forEach((id) => {
-        const banner = document.getElementById(id);
-        if (!banner) return;
-        banner.style.setProperty('--ad-scale', String(scale));
-        banner.style.height = `${height}px`;
-        banner.style.minHeight = `${height}px`;
-        banner.style.maxHeight = `${height}px`;
-      });
-    }
-
-    resizeBannerAds();
-    window.addEventListener('resize', resizeBannerAds);
-
     function closeAdBanner(elementId) {
       const el = document.getElementById(elementId);
       if (!el) return;
       el.style.display = 'none';
+      if (elementId !== 'topAdStrip' && elementId !== 'bottomAdStrip') return;
+
+      window.setTimeout(() => {
+        el.style.removeProperty('display');
+      }, 5000);
     }
 
     // Feedback & Rating elements
@@ -1523,6 +1510,14 @@
       }
 
       let dictionarySourcesHtml = '';
+      if (data.dictionarySearchStatus === 'unavailable' || data.dictionarySearchStatus === 'no_results') {
+        const statusText = data.dictionarySearchStatus === 'unavailable'
+          ? 'Online A·we dictionary lookup was unavailable; verify uncertain wording with a fluent speaker.'
+          : 'No matching online A·we dictionary entries were found; verify uncertain wording with a fluent speaker.';
+        dictionarySourcesHtml = `
+          <p class="mt-2 border-t border-slate-100 dark:border-slate-800 pt-2 text-[11px] text-amber-700 dark:text-amber-300">${escapeHtml(statusText)}</p>
+        `;
+      }
       if (Array.isArray(data.dictionarySources) && data.dictionarySources.length) {
         const sourceLinks = data.dictionarySources.slice(0, 10).map((source) => {
           try {
@@ -1843,17 +1838,15 @@
         let data;
         if (response && response.ok) {
           data = await response.json();
-          // Safety guard: ensure the API didn't accidentally just echo the user text
-          if (!data.garo || data.garo.trim() === message.trim() ||
-              (activeMode !== 'translate' && data.english.trim() === message.trim())) {
-            data = generateConversantResponse(message);
+          if (!data || typeof data.garo !== 'string' || typeof data.english !== 'string') {
+            throw new Error('The AI service returned an invalid response. Please try again.');
           }
         } else if (response) {
           const err = await response.json().catch(() => ({ error: 'Request rejected' }));
           throw new Error(err.error || `HTTP ${response.status}`);
         } else {
           if (activeMode === 'translate') {
-            throw new Error('Translation needs the online dictionary search and AI services. Please check your connection and try again.');
+            throw new Error('The AI service is unavailable. Check your connection and try again.');
           }
           data = generateConversantResponse(message);
         }

@@ -549,8 +549,8 @@ async function searchGaroDictionaries(env, text) {
   const terms = dictionarySearchTerms(text);
   const termQuery = terms.join(" ");
   const queries = [
-    `Garo English dictionary ${termQuery}`,
-    `English Garo dictionary ${termQuery}`,
+    `A'we Garo English dictionary ${termQuery}`,
+    `English A'we Garo dictionary ${termQuery}`,
   ];
   const responses = await Promise.all(queries.map(async (query) => {
     const response = await fetch("https://api.firecrawl.dev/v2/search", {
@@ -602,7 +602,10 @@ async function searchGaroDictionaries(env, text) {
   }));
 }
 
-function dictionaryContext(sources) {
+function dictionaryContext(sources, searchUnavailable = false) {
+  if (searchUnavailable) {
+    return "\n\nONLINE GARO DICTIONARY LOOKUP: The dictionary service was unavailable. Continue translating from language knowledge; do not claim dictionary verification, and briefly disclose meaningful uncertainty.";
+  }
   if (!sources.length) {
     return "\n\nONLINE GARO DICTIONARY LOOKUP: No dictionary search results were found. Do not invent dictionary citations; state uncertainty when a translation is unclear.";
   }
@@ -708,8 +711,8 @@ CRITICAL CONVERSATIONAL RULES:
    - "english": A fluent, complete English counterpart with the same key information and level of detail as "garo", or, in translation mode, the unchanged English source text. Do not reduce the answer to a one-line summary unless the user asks for one.
    - In "dual" mode: Converse naturally in Garo and English; do not translate the user's message unless asked.
    - In "pure" mode: Respond primarily in Garo and include a useful English counterpart that preserves the answer's key information.
-   - In "translate" mode: Treat the pasted text as a translation request by default. Translate it into natural, accurate A·chik ku·sik sentence by sentence, using the online dictionary search results supplied when available. Keep the same order, sentence boundaries, paragraph breaks, and line breaks; do not summarize, skip, combine, or invent sentences. Put only the Garo translation in "garo", aligned line-for-line with the original. Put the original text unchanged in "english" so the user can compare. If the user clearly asks a different question rather than providing text to translate, answer that question.
-   - Treat online dictionary search snippets as unverified lexical evidence; prefer consistent dictionary entries, do not claim a word is verified if sources disagree, and express uncertainty instead of fabricating a Garo equivalent.
+   - In "translate" mode: Treat the pasted text as a translation request by default. First understand its meaning, context, register, and idioms, then render it in natural A·we Garo; do not mirror English word order or translate word-for-word when that would sound unnatural. Prefer A·we vocabulary and grammar consistently over generic or other-dialect Garo forms. Use online dictionary results only when an entry clearly matches both the intended sense and A·we usage. Keep the same order, sentence boundaries, paragraph breaks, and line breaks; do not summarize, skip, combine, or invent sentences. Put only the Garo translation in "garo", aligned line-for-line with the original. Put the original text unchanged in "english" so the user can compare. If wording is genuinely uncertain, do not guess: use the clearest supported A·we phrasing and briefly describe the uncertainty in "cultural_note" without changing the original in "english". If the user clearly asks a different question rather than providing text to translate, answer that question.
+   - Treat online dictionary search snippets as unverified lexical evidence, not proof that a term is A·we. Prefer consistent entries that match the surrounding context; when sources disagree or lack dialect information, avoid unsupported terms and disclose meaningful uncertainty rather than fabricating a Garo equivalent.
    - For song lyrics, translate only lyrics the user wrote, that are in the public domain, or that the user explicitly says they have permission to translate. If permission is unclear, ask them to confirm before translating. Do not supply or translate lyrics requested by song title/artist; instead offer a brief high-level summary or discussion of the song's themes.
    - For lyrics the user is allowed to translate, preserve line breaks, verse/chorus labels, meaning, imagery, and emotional tone. Prefer natural, idiomatic A·chik ku·sik; retain rhyme or singability where possible without changing meaning. Do not add, omit, or invent lines, and briefly flag uncertain idioms or unavoidable adaptations.
 
@@ -967,6 +970,12 @@ Sitemap: https://achik-chatbot.namtokengakonba.workers.dev/sitemap.xml`;
       }
 
       const geminiKey = env.GEMINI_API_KEY ? env.GEMINI_API_KEY.trim() : "";
+      const groqKey = env.GROQ_API_KEY ? env.GROQ_API_KEY.trim() : "";
+      if (!geminiKey && !groqKey) {
+        return jsonResponse({
+          error: "No AI provider is configured. Set GEMINI_API_KEY or GROQ_API_KEY for the Worker.",
+        }, 503);
+      }
 
       const declaredLength = Number(request.headers.get("Content-Length") || 0);
       if (declaredLength > MAX_CHAT_BODY_BYTES) {
@@ -1070,14 +1079,13 @@ Sitemap: https://achik-chatbot.namtokengakonba.workers.dev/sitemap.xml`;
       }
 
       let dictionarySources = [];
+      let dictionarySearchUnavailable = false;
       if (mode === "translate" && !attachments.length) {
         try {
           dictionarySources = await searchGaroDictionaries(env, userPrompt);
         } catch (error) {
           console.error("Unable to search online Garo dictionaries:", error);
-          return jsonResponse({
-            error: `Could not look up Garo dictionary entries before translating. ${String(error?.message || error).slice(0, 400)}`,
-          }, 502);
+          dictionarySearchUnavailable = true;
         }
       }
 
@@ -1098,7 +1106,7 @@ Sitemap: https://achik-chatbot.namtokengakonba.workers.dev/sitemap.xml`;
 
       let modeInstruction = "";
       if (mode === "translate") {
-        modeInstruction = "Mode: Quick Translator. Translate into A·we Garo only in 'garo'; put the original source text unchanged in 'english'. Never use a different language as the translation. Use online dictionary evidence when relevant, do not invent unsupported vocabulary, and express uncertainty in English. Preserve sentence order, boundaries, paragraph and line breaks, punctuation, and meaning. Follow the system's lyric-permission rules. If the user clearly asks a different question instead of providing text to translate, answer that question with Garo in 'garo' and English in 'english'.\n\nUser Message: ";
+        modeInstruction = "Mode: Quick Translator. Understand the source meaning and context, then translate into natural A·we Garo only in 'garo'; avoid word-for-word phrasing and English word order when unnatural. Prefer consistent A·we usage, and use dictionary evidence only when its meaning and dialect fit. Keep the original source text unchanged in 'english'. Never use a different language as the translation. Do not invent unsupported vocabulary; disclose genuine uncertainty briefly in 'cultural_note' without altering the source. Preserve sentence order, boundaries, paragraph and line breaks, punctuation, and meaning. Follow the system's lyric-permission rules. If the user clearly asks a different question instead of providing text to translate, answer that question with Garo in 'garo' and English in 'english'.\n\nUser Message: ";
       } else if (mode === "pure") {
         modeInstruction = "Mode: Pure A·chik Focus. Write the 'garo' field in A·we Garo only and provide a useful English counterpart in 'english' with the same key information. Never substitute another language for Garo.\n\nUser Message: ";
       } else {
@@ -1126,13 +1134,13 @@ Sitemap: https://achik-chatbot.namtokengakonba.workers.dev/sitemap.xml`;
           parts: [{
             text: GARO_SYSTEM_PROMPT +
               correctionContext(approvedCorrections) +
-              (mode === "translate" && !attachments.length ? dictionaryContext(dictionarySources) : "") +
+              (mode === "translate" && !attachments.length ? dictionaryContext(dictionarySources, dictionarySearchUnavailable) : "") +
               generalWebContext(webSources, webSearchAttempted, webSearchUnavailable),
           }],
         },
         generationConfig: {
           responseMimeType: "application/json",
-          temperature: 0.7,
+          temperature: mode === "translate" ? 0.3 : 0.7,
           maxOutputTokens,
         },
       };
@@ -1166,6 +1174,11 @@ Sitemap: https://achik-chatbot.namtokengakonba.workers.dev/sitemap.xml`;
               parsed.webSources = webSources.map(({ title, url }) => ({ title, url }));
               if (mode === "translate" && !attachments.length) {
                 parsed.dictionarySources = dictionarySources;
+                parsed.dictionarySearchStatus = dictionarySearchUnavailable
+                  ? "unavailable"
+                  : dictionarySources.length
+                    ? "complete"
+                    : "no_results";
               }
               if (webSearchAttempted) {
                 parsed.webSearchStatus = webSearchUnavailable
@@ -1199,14 +1212,13 @@ Sitemap: https://achik-chatbot.namtokengakonba.workers.dev/sitemap.xml`;
       }
 
       // 2. Groq Fallback Provider
-      const groqKey = env.GROQ_API_KEY ? env.GROQ_API_KEY.trim() : "";
       if (groqKey) {
         const groqMessages = [
           {
             role: "system",
             content: GARO_SYSTEM_PROMPT +
               correctionContext(approvedCorrections) +
-              (mode === "translate" && !attachments.length ? dictionaryContext(dictionarySources) : "") +
+              (mode === "translate" && !attachments.length ? dictionaryContext(dictionarySources, dictionarySearchUnavailable) : "") +
               generalWebContext(webSources, webSearchAttempted, webSearchUnavailable),
           },
         ];
@@ -1260,7 +1272,7 @@ Sitemap: https://achik-chatbot.namtokengakonba.workers.dev/sitemap.xml`;
               body: JSON.stringify({
                 model: GROQ_MODEL,
                 messages: groqMessages,
-                temperature: 0.7,
+                temperature: mode === "translate" ? 0.3 : 0.7,
                 max_completion_tokens: maxOutputTokens,
                 response_format: { type: "json_object" },
               }),
@@ -1282,6 +1294,11 @@ Sitemap: https://achik-chatbot.namtokengakonba.workers.dev/sitemap.xml`;
                 parsed.webSources = webSources.map(({ title, url }) => ({ title, url }));
                 if (mode === "translate" && !attachments.length) {
                   parsed.dictionarySources = dictionarySources;
+                  parsed.dictionarySearchStatus = dictionarySearchUnavailable
+                    ? "unavailable"
+                    : dictionarySources.length
+                      ? "complete"
+                      : "no_results";
                 }
                 if (webSearchAttempted) {
                   parsed.webSearchStatus = webSearchUnavailable
